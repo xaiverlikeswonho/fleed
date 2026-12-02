@@ -1,1 +1,1 @@
-{"routes":[{"path":"/","title":"LinkNest Dashboard"}]}
+{"routes":[{"path":"/","title":"LinkNest Creator Studio"},{"path":"/p/:handle","title":"Public Creator Profile"}]}

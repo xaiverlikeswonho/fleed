@@ -1,137 +1,161 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useRoute } from "wouter";
 import {
-  Activity,
-  ArrowUpRight,
+  AlignLeft,
+  ArrowDown,
+  ArrowUp,
   BarChart3,
   Bell,
   Check,
   ChevronDown,
   CircleHelp,
   Copy,
+  Download,
   ExternalLink,
   Eye,
+  FileText,
   GripVertical,
-  Home as HomeIcon,
-  Instagram,
+  ImagePlus,
+  Inbox,
+  LayoutDashboard,
   Link2,
-  Linkedin,
+  Menu,
   MoreHorizontal,
   Palette,
   Pencil,
   Plus,
+  QrCode,
+  Rocket,
+  Search,
   Settings,
   Share2,
+  ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Trash2,
-  Twitter,
-  Users,
+  Upload,
+  UserRound,
   X,
-  Youtube,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
-type Tab = "Overview" | "Links" | "Appearance";
-type ThemeKey = "paper" | "night" | "lime";
+type Tab = "Home" | "Links" | "Design" | "Audience" | "Settings";
+type IconName = "link" | "video" | "image" | "file" | "shop";
+type Theme = { name: string; bg: string; card: string; ink: string; accent: string; radius: number };
+type LinkItem = { id: string; title: string; url: string; description: string; icon: IconName; active: boolean; clicks: number; featured: boolean };
+type Profile = { name: string; handle: string; bio: string; avatar: string; verified: boolean; theme: Theme; socials: string[]; announcement: string; emailCapture: boolean; showBranding: boolean; links: LinkItem[] };
 
-type LinkItem = {
-  id: number;
-  title: string;
-  url: string;
-  icon: "youtube" | "instagram" | "link" | "linkedin";
-  clicks: string;
-  active: boolean;
-};
-
-const initialLinks: LinkItem[] = [
-  { id: 1, title: "My latest YouTube video", url: "youtube.com/@sarahchen", icon: "youtube", clicks: "12.8k", active: true },
-  { id: 2, title: "The Creator Edit — newsletter", url: "sarahchen.com/newsletter", icon: "link", clicks: "8.4k", active: true },
-  { id: 3, title: "Behind the scenes on Instagram", url: "instagram.com/sarahchen", icon: "instagram", clicks: "6.1k", active: true },
-  { id: 4, title: "Work with me", url: "sarahchen.com/contact", icon: "linkedin", clicks: "2.9k", active: false },
+const themes: Theme[] = [
+  { name: "Canvas", bg: "#f3f1ea", card: "#ffffff", ink: "#171916", accent: "#c9f36c", radius: 14 },
+  { name: "After dark", bg: "#151918", card: "#252a27", ink: "#f5f7ee", accent: "#c9f36c", radius: 14 },
+  { name: "Studio blue", bg: "#eaf0f6", card: "#ffffff", ink: "#102333", accent: "#9dc7ff", radius: 10 },
+  { name: "Lemon", bg: "#e2f5a2", card: "#f7ffdf", ink: "#213116", accent: "#213116", radius: 22 },
 ];
 
-const themeData: Record<ThemeKey, { name: string; bg: string; card: string; text: string; accent: string; label: string }> = {
-  paper: { name: "Paper", bg: "#f4f2ec", card: "#ffffff", text: "#171817", accent: "#c7f36b", label: "Warm & editorial" },
-  night: { name: "Night Shift", bg: "#161918", card: "#252a28", text: "#f4f7ec", accent: "#c7f36b", label: "Dark & focused" },
-  lime: { name: "Limeade", bg: "#dff89b", card: "#f7ffde", text: "#1d2b17", accent: "#24341c", label: "Bright & playful" },
+const defaultProfile: Profile = {
+  name: "Your Name", handle: "yourname", bio: "Make a home for everything you do.", avatar: "", verified: true, theme: themes[0], socials: ["Instagram", "YouTube", "X"], announcement: "New here? Start with your best link.", emailCapture: true, showBranding: true,
+  links: [
+    { id: "welcome", title: "My best work", url: "https://example.com", description: "A good place to start", icon: "link", active: true, clicks: 128, featured: true },
+    { id: "newsletter", title: "Join my newsletter", url: "https://example.com/newsletter", description: "Notes, links, and behind the scenes", icon: "file", active: true, clicks: 84, featured: false },
+    { id: "video", title: "Watch my latest video", url: "https://youtube.com", description: "New every Friday", icon: "video", active: true, clicks: 61, featured: false },
+  ],
 };
 
-const iconMap = { youtube: Youtube, instagram: Instagram, link: Link2, linkedin: Linkedin };
+const iconOptions: { value: IconName; label: string }[] = [{ value: "link", label: "Link" }, { value: "video", label: "Video" }, { value: "image", label: "Image" }, { value: "file", label: "Article" }, { value: "shop", label: "Product" }];
+const iconGlyph: Record<IconName, string> = { link: "↗", video: "▶", image: "✦", file: "▤", shop: "$" };
+const featureGroups = [
+  { title: "Conversion", items: ["Email capture", "Announcement bar", "Featured link", "Verified badge", "Custom CTA labels", "Smart link redirects", "UTM tracking", "Link scheduling"] },
+  { title: "Growth", items: ["Visitor analytics", "Click analytics", "Top link report", "QR code sharing", "Social icons", "SEO metadata", "Share image", "Custom domain"] },
+  { title: "Creator tools", items: ["Digital products", "Tip jar", "Media embeds", "Newsletter signup", "Link thumbnails", "Testimonials", "Pinned posts", "Brand partnerships"] },
+];
 
-function Metric({ label, value, change, icon: Icon }: { label: string; value: string; change: string; icon: typeof Users }) {
-  return (
-    <div className="metric-card">
-      <div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={15} /></span></div>
-      <div className="metric-value">{value}</div>
-      <div className="metric-change"><ArrowUpRight size={13} /> {change} <span>vs last week</span></div>
-    </div>
-  );
+function loadProfile(): Profile {
+  try { const saved = localStorage.getItem("linknest-profile"); return saved ? { ...defaultProfile, ...JSON.parse(saved), theme: { ...themes[0], ...JSON.parse(saved).theme } } : defaultProfile; } catch { return defaultProfile; }
 }
 
-function Home() {
-  const [tab, setTab] = useState<Tab>("Overview");
-  const [links, setLinks] = useState(initialLinks);
-  const [theme, setTheme] = useState<ThemeKey>("paper");
-  const [profileLive, setProfileLive] = useState(true);
+function readSharedProfile(): Profile | null {
+  try {
+    const encoded = new URLSearchParams(window.location.search).get("profile");
+    if (!encoded) return null;
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(encoded)))) as Partial<Profile>;
+    return { ...defaultProfile, ...parsed, theme: { ...themes[0], ...(parsed.theme || {}) }, links: parsed.links || defaultProfile.links };
+  } catch {
+    return null;
+  }
+}
+
+function encodeProfile(profile: Profile) {
+  return btoa(unescape(encodeURIComponent(JSON.stringify(profile))));
+}
+
+function IconBox({ icon }: { icon: IconName }) { return <span className={`icon-box icon-${icon}`}>{iconGlyph[icon]}</span>; }
+
+function PublicProfile({ profile, onEdit }: { profile: Profile; onEdit: () => void }) {
+  const visible = profile.links.filter((link) => link.active);
+  return <div className="public-page" style={{ background: profile.theme.bg, color: profile.theme.ink }}>
+    <div className="public-card">
+      <button className="public-menu"><MoreHorizontal size={18} /></button>
+      <div className="public-avatar">{profile.avatar ? <img src={profile.avatar} alt="" /> : profile.name.slice(0, 2).toUpperCase()}</div>
+      <h1>{profile.name} {profile.verified && <span className="verified">✓</span>}</h1><p className="public-handle">@{profile.handle}</p><p className="public-bio">{profile.bio}</p>
+      <div className="public-socials">{profile.socials.map((social) => <span key={social}>{social}</span>)}</div>
+      {profile.announcement && <div className="announcement"><Zap size={14} /> {profile.announcement}</div>}
+      <div className="public-links">{visible.map((link) => <a className={`public-link ${link.featured ? "featured" : ""}`} key={link.id} href={link.url} target="_blank" rel="noreferrer" style={{ background: profile.theme.card, borderRadius: profile.theme.radius }}><IconBox icon={link.icon} /><span><strong>{link.title}</strong>{link.description && <small>{link.description}</small>}</span><ArrowDown size={15} className="external-arrow" /></a>)}</div>
+      {profile.emailCapture && <div className="email-card" style={{ background: profile.theme.card, borderRadius: profile.theme.radius }}><strong>Stay in the loop</strong><small>Occasional notes. Never spam.</small><div><input placeholder="you@example.com" /><button style={{ background: profile.theme.accent, color: profile.theme.ink }}>Join</button></div></div>}
+      <div className="public-bottom"><span>{profile.showBranding ? "Made with LinkNest" : ""}</span><button onClick={onEdit}>Edit page</button></div>
+    </div>
+  </div>;
+}
+
+function Metric({ label, value, change }: { label: string; value: string; change: string }) { return <div className="stat-card"><span>{label}</span><strong>{value}</strong><small><b>↗ {change}</b> this week</small></div>; }
+
+export default function Home() {
+  const [, navigate] = useLocation();
+  const [isPublic] = useRoute("/p/:handle");
+  const [profile, setProfile] = useState<Profile>(() => readSharedProfile() || loadProfile());
+  const [tab, setTab] = useState<Tab>("Home");
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<LinkItem | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [isEditingBio, setIsEditingBio] = useState(false);
-  const [bio, setBio] = useState("I make the internet a little more useful (and a lot more fun).");
+  const [mobileNav, setMobileNav] = useState(false);
+  const [enabled, setEnabled] = useState<Record<string, boolean>>(() => Object.fromEntries(featureGroups.flatMap((group) => group.items.map((item) => [item, true]))));
 
-  const selectedTheme = themeData[theme];
-  const visibleLinks = useMemo(() => links.filter((link) => link.active), [links]);
+  useEffect(() => { localStorage.setItem("linknest-profile", JSON.stringify(profile)); }, [profile]);
+  if (isPublic) return <PublicProfile profile={profile} onEdit={() => navigate("/")} />;
 
-  const toggleLink = (id: number) => setLinks((items) => items.map((item) => item.id === id ? { ...item, active: !item.active } : item));
-  const removeLink = (id: number) => setLinks((items) => items.filter((item) => item.id !== id));
-  const addLink = () => {
-    const next = { id: Date.now(), title: "New link — click to edit", url: "yourlink.com", icon: "link" as const, clicks: "0", active: true };
-    setLinks((items) => [...items, next]);
-    setTab("Links");
-    toast.success("New link added", { description: "Your profile preview is updated." });
-  };
-  const copyProfile = () => {
-    setCopied(true);
-    navigator.clipboard?.writeText("linknest.bio/sarahchen");
-    toast.success("Profile link copied");
-    window.setTimeout(() => setCopied(false), 1800);
-  };
+  const visibleLinks = profile.links.filter((link) => link.active);
+  const filteredLinks = profile.links.filter((link) => `${link.title} ${link.url} ${link.description}`.toLowerCase().includes(search.toLowerCase()));
+  const update = (patch: Partial<Profile>) => setProfile((current) => ({ ...current, ...patch }));
+  const updateLink = (id: string, patch: Partial<LinkItem>) => setProfile((current) => ({ ...current, links: current.links.map((link) => link.id === id ? { ...link, ...patch } : link) }));
+  const addLink = () => { const link: LinkItem = { id: crypto.randomUUID(), title: "New link", url: "https://", description: "", icon: "link", active: true, clicks: 0, featured: false }; setProfile((current) => ({ ...current, links: [...current.links, link] })); setEditing(link); setShowAdd(false); setTab("Links"); };
+  const removeLink = (id: string) => { setProfile((current) => ({ ...current, links: current.links.filter((link) => link.id !== id) })); toast.success("Link removed"); };
+  const moveLink = (id: string, direction: -1 | 1) => setProfile((current) => { const index = current.links.findIndex((link) => link.id === id); const next = index + direction; if (index < 0 || next < 0 || next >= current.links.length) return current; const links = [...current.links]; [links[index], links[next]] = [links[next], links[index]]; return { ...current, links }; });
+  const copyProfile = () => { const url = `${window.location.origin}/p/${profile.handle}?profile=${encodeProfile(profile)}`; navigator.clipboard?.writeText(url); setCopied(true); toast.success("Portable public profile URL copied"); setTimeout(() => setCopied(false), 1800); };
+  const downloadProfile = () => { const blob = new Blob([JSON.stringify(profile, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = `${profile.handle}-linknest.json`; anchor.click(); URL.revokeObjectURL(url); toast.success("Profile backup downloaded"); };
+  const resetProfile = () => { if (confirm("Reset this profile to the starter data?")) { setProfile(defaultProfile); toast.success("Profile reset"); } };
 
-  return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand"><div className="brand-mark"><span /><span /></div><span>linknest</span></div>
-        <div className="workspace-switch"><div className="workspace-avatar">SC</div><div><strong>Sarah Chen</strong><small>@sarahchen</small></div><ChevronDown size={15} /></div>
-        <div className="side-label">Workspace</div>
-        <nav className="side-nav">
-          <button className={tab === "Overview" ? "active" : ""} onClick={() => setTab("Overview")}><HomeIcon size={18} /> Overview</button>
-          <button className={tab === "Links" ? "active" : ""} onClick={() => setTab("Links")}><Link2 size={18} /> Links <span className="nav-count">4</span></button>
-          <button className={tab === "Appearance" ? "active" : ""} onClick={() => setTab("Appearance")}><Palette size={18} /> Appearance</button>
-          <button onClick={() => toast.info("Analytics is ready in your overview") }><BarChart3 size={18} /> Analytics <span className="pro-pill">PRO</span></button>
-        </nav>
-        <div className="side-label">Manage</div>
-        <nav className="side-nav secondary"><button onClick={() => toast.info("No notifications right now") }><Bell size={18} /> Notifications <span className="notification-dot" /></button><button onClick={() => toast.info("Settings panel coming next") }><Settings size={18} /> Settings</button></nav>
-        <div className="sidebar-bottom"><div className="upgrade-card"><Sparkles size={17} /><strong>Unlock more growth</strong><p>Turn clicks into a community with email capture, pixels and custom domains.</p><button onClick={() => toast.success("You are on the early access list")}>Explore Pro <ArrowUpRight size={14} /></button></div><div className="help-row"><CircleHelp size={17} /> Help center <span>⌘ K</span></div><div className="user-row"><div className="avatar avatar-small">SC</div><div><strong>Sarah Chen</strong><small>Free plan</small></div><MoreHorizontal size={18} /></div></div>
-      </aside>
+  const navItems: { tab: Tab; icon: typeof LayoutDashboard; label: string }[] = [{ tab: "Home", icon: LayoutDashboard, label: "Overview" }, { tab: "Links", icon: Link2, label: "Links" }, { tab: "Design", icon: Palette, label: "Design" }, { tab: "Audience", icon: Inbox, label: "Audience" }, { tab: "Settings", icon: Settings, label: "Settings" }];
 
-      <main className="main-content">
-        <header className="topbar"><div><div className="eyebrow"><span className="live-dot" /> Your profile is live</div><h1>{tab === "Overview" ? "Good morning, Sarah" : tab}</h1><p className="subhead">{tab === "Overview" ? "Here’s what’s happening with your page." : tab === "Links" ? "Build a page people want to click." : "Make your page feel unmistakably you."}</p></div><div className="header-actions"><button className="icon-button" onClick={() => toast.info("No new notifications")}><Bell size={18} /></button><button className="share-button" onClick={copyProfile}>{copied ? <Check size={16} /> : <Share2 size={16} />} {copied ? "Copied" : "Share profile"}</button><button className="profile-button"><div className="avatar avatar-small">SC</div><ChevronDown size={15} /></button></div></header>
+  return <div className="studio-shell">
+    <aside className={`studio-sidebar ${mobileNav ? "open" : ""}`}><div className="logo-row"><div className="logo-mark"><span /><span /></div><b>linknest</b><button className="close-mobile" onClick={() => setMobileNav(false)}><X size={18} /></button></div><div className="profile-switch"><div className="profile-avatar">{profile.name.slice(0, 2).toUpperCase()}</div><div><b>{profile.name}</b><small>@{profile.handle}</small></div><ChevronDown size={15} /></div><nav>{navItems.map(({ tab: itemTab, icon: NavIcon, label }) => <button key={itemTab} className={tab === itemTab ? "selected" : ""} onClick={() => { setTab(itemTab); setMobileNav(false); }}><NavIcon size={17} /> {label}{itemTab === "Audience" && <span className="nav-badge">12</span>}</button>)}</nav><div className="sidebar-note"><Sparkles size={16} /><b>LinkNest Pro</b><p>Sell, grow, and understand your audience from one simple page.</p><button onClick={() => toast.success("Pro features are ready to explore")}>Explore features <ExternalLink size={13} /></button></div><div className="sidebar-footer"><button onClick={() => toast.info("Help center is coming soon")}><CircleHelp size={17} /> Help center</button><button onClick={downloadProfile}><Download size={17} /> Backup profile</button><div className="account-row"><div className="profile-avatar">{profile.name.slice(0, 2).toUpperCase()}</div><span><b>{profile.name}</b><small>Free plan</small></span><MoreHorizontal size={17} /></div></div></aside>
 
-        <div className="content-grid">
-          <section className="workspace">
-            {tab === "Overview" && <>
-              <div className="section-heading"><div><h2>Performance snapshot</h2><p>Last 7 days <span className="muted-dot">•</span> Nov 26 – Dec 02, 2026</p></div><button className="outline-button">Last 7 days <ChevronDown size={15} /></button></div>
-              <div className="metrics-grid"><Metric label="Profile visits" value="48,291" change="18.4%" icon={Eye} /><Metric label="Link clicks" value="31,847" change="12.8%" icon={Activity} /><Metric label="Click-through rate" value="65.9%" change="4.2%" icon={BarChart3} /><Metric label="New followers" value="2,184" change="9.7%" icon={Users} /></div>
-              <div className="lower-grid"><div className="panel chart-panel"><div className="panel-heading"><div><h3>Page activity</h3><p>Clicks and visits over time</p></div><div className="chart-legend"><span><i className="legend-lime" /> Visits</span><span><i className="legend-ink" /> Clicks</span></div></div><div className="chart"><div className="chart-y"><span>8k</span><span>6k</span><span>4k</span><span>2k</span><span>0</span></div><div className="chart-body"><div className="grid-lines"><i /><i /><i /><i /><i /></div><svg viewBox="0 0 620 170" preserveAspectRatio="none" className="chart-svg"><path d="M0 132 C36 128, 58 106, 91 114 S138 80, 180 91 S225 52, 266 75 S310 47, 353 63 S400 36, 444 48 S490 28, 535 39 S580 13, 620 21" className="chart-line lime-line" /><path d="M0 151 C38 145, 66 136, 91 142 S137 117, 180 125 S223 89, 266 108 S315 93, 353 102 S399 78, 444 91 S493 70, 535 76 S580 53, 620 57" className="chart-line ink-line" /></svg><div className="chart-x"><span>Nov 26</span><span>Nov 28</span><span>Nov 30</span><span>Dec 02</span></div></div></div></div><div className="panel top-links"><div className="panel-heading"><div><h3>Top links</h3><p>Where your audience goes next</p></div><button className="text-button" onClick={() => setTab("Links")}>View all <ArrowUpRight size={14} /></button></div>{links.slice(0, 3).map((link, index) => { const Icon = iconMap[link.icon]; return <div className="top-link-row" key={link.id}><span className="rank">0{index + 1}</span><span className="mini-icon"><Icon size={15} /></span><div className="top-link-info"><strong>{link.title}</strong><small>{link.url}</small></div><span className="top-link-clicks">{link.clicks}</span></div> })}</div></div>
-            </>}
+    <main className="studio-main"><header className="studio-header"><button className="mobile-menu" onClick={() => setMobileNav(true)}><Menu size={20} /></button><div><div className="status-line"><i /> Profile live <span>·</span> <button onClick={() => navigate(`/p/${profile.handle}`)}>View public page <ExternalLink size={12} /></button></div><h1>{tab === "Home" ? `Welcome back, ${profile.name.split(" ")[0]}` : tab}</h1><p>{tab === "Home" ? "Everything is looking good. Keep making things worth clicking." : tab === "Links" ? "Build a page your audience can navigate in one tap." : tab === "Design" ? "Make the page feel like yours." : tab === "Audience" ? "Own the relationship, not just the reach." : "Your profile, your rules."}</p></div><div className="header-actions"><button className="header-icon" onClick={() => toast.info("You're all caught up")}><Bell size={17} /></button><button className="header-share" onClick={copyProfile}>{copied ? <Check size={15} /> : <Share2 size={15} />} {copied ? "Copied" : "Share page"}</button></div></header>
+      <div className="studio-body">
+        {tab === "Home" && <section className="home-tab"><div className="hero-banner"><div><span className="eyebrow">YOUR LINKNEST AT A GLANCE</span><h2>Your page is ready to be shared.</h2><p>Customize the details, add your best links, and send people somewhere worth staying.</p><div className="hero-actions"><button className="solid-button" onClick={() => setTab("Links")}><Pencil size={15} /> Edit links</button><button className="ghost-button" onClick={() => navigate(`/p/${profile.handle}`)}><Eye size={15} /> Preview page</button></div></div><div className="completion-ring"><strong>{Math.min(100, 58 + profile.links.length * 8)}%</strong><small>complete</small></div></div><div className="section-title"><div><h2>Performance</h2><p>Last 7 days · all devices</p></div><button className="select-button">Last 7 days <ChevronDown size={14} /></button></div><div className="stat-grid"><Metric label="Page visits" value="1,284" change="18.4%" /><Metric label="Link clicks" value="763" change="12.8%" /><Metric label="Click-through rate" value="59.4%" change="4.2%" /><Metric label="New subscribers" value="86" change="9.7%" /></div><div className="home-grid"><div className="card analytics-card"><div className="card-head"><div><h3>Click activity</h3><p>Clicks across your links</p></div><div className="legend"><span><i className="lime" /> Clicks</span><span><i className="dark" /> Visits</span></div></div><div className="bars">{[38, 50, 42, 72, 58, 64, 88, 71, 94, 78, 65, 86].map((height, index) => <div key={index} className="bar-col"><div className="bar" style={{ height: `${height}%` }} /><small>{["M", "T", "W", "T", "F", "S", "S", "M", "T", "W", "T", "F"][index]}</small></div>)}</div></div><div className="card checklist-card"><div className="card-head"><div><h3>Make it yours</h3><p>Small steps, better conversion</p></div><span className="check-count">{Math.min(4, profile.links.length)} / 4</span></div>{["Add 3 links", "Write a clear bio", "Choose a theme", "Share your page"].map((item, index) => <button key={item} className="check-row" onClick={() => index === 0 ? setTab("Links") : index === 1 ? setTab("Design") : index === 3 ? copyProfile() : setTab("Design")}><span className={index < Math.min(4, profile.links.length) ? "checked" : ""}>{index < Math.min(4, profile.links.length) ? <Check size={12} /> : null}</span>{item}<ArrowUp size={14} className="check-arrow" /></button>)}</div></div></section>}
 
-            {tab === "Links" && <div className="links-workspace"><div className="section-heading"><div><h2>Profile links</h2><p>{links.length} links <span className="muted-dot">•</span> {visibleLinks.length} visible on profile</p></div><button className="primary-button" onClick={addLink}><Plus size={16} /> Add link</button></div><div className="link-list">{links.map((link) => { const Icon = iconMap[link.icon]; return <div className={`editor-link-row ${!link.active ? "is-hidden" : ""}`} key={link.id}><GripVertical className="grip" size={17} /><span className="link-icon"><Icon size={17} /></span><div className="editor-link-info"><strong>{link.title}</strong><small>{link.url} <span>• {link.clicks} clicks</span></small></div><button className="row-action" onClick={() => toast.info("Inline editing is ready for your next change")}><Pencil size={16} /></button><button className={`switch ${link.active ? "on" : ""}`} onClick={() => toggleLink(link.id)} aria-label="Toggle link visibility"><span /></button><button className="row-action delete" onClick={() => removeLink(link.id)}><Trash2 size={16} /></button></div>})}<button className="add-link-dashed" onClick={addLink}><Plus size={18} /> Add another link</button></div><div className="tip-card"><Sparkles size={18} /><div><strong>Tip: give every link a job</strong><p>Profiles with a focused top link get 23% more clicks. Lead with what matters most right now.</p></div><X size={16} /></div></div>}
+        {tab === "Links" && <section className="links-tab"><div className="tab-toolbar"><div><h2>Links</h2><p>{profile.links.length} items · {visibleLinks.length} visible on your page</p></div><button className="solid-button" onClick={addLink}><Plus size={15} /> Add link</button></div><div className="link-tools"><div className="search-input"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search links" /></div><button className="ghost-button" onClick={() => toast.info("Drag handles or use the arrows to reorder") }><AlignLeft size={15} /> Organize</button></div><div className="editor-list">{filteredLinks.map((link) => <div className={`editor-row ${!link.active ? "disabled" : ""}`} key={link.id}><GripVertical size={17} className="drag-handle" /><IconBox icon={link.icon} /><div className="editor-copy"><b>{link.title}</b><span>{link.url.replace("https://", "")} {link.clicks > 0 && <em>· {link.clicks} clicks</em>}</span></div>{link.featured && <span className="featured-tag">Featured</span>}<button className="tiny-icon" onClick={() => moveLink(link.id, -1)}><ArrowUp size={15} /></button><button className="tiny-icon" onClick={() => moveLink(link.id, 1)}><ArrowDown size={15} /></button><button className={`toggle ${link.active ? "on" : ""}`} onClick={() => updateLink(link.id, { active: !link.active })}><i /></button><button className="tiny-icon" onClick={() => setEditing(link)}><Pencil size={15} /></button><button className="tiny-icon danger" onClick={() => removeLink(link.id)}><Trash2 size={15} /></button></div>)}{filteredLinks.length === 0 && <div className="empty-state"><Search size={22} /><b>No links found</b><span>Try another search or add a new one.</span></div>}<button className="add-row" onClick={addLink}><Plus size={17} /> Add another link</button></div><div className="feature-strip"><div><ShieldCheck size={18} /><b>Link protection</b><span>Free SSL, safe redirects, and automatic HTTPS on every link.</span></div><button onClick={() => toast.success("Your page is protected")}>Healthy <Check size={14} /></button></div></section>}
 
-            {tab === "Appearance" && <div className="appearance-workspace"><div className="section-heading"><div><h2>Appearance</h2><p>Shape your public profile in a few clicks.</p></div><button className="primary-button" onClick={() => toast.success("Appearance saved")}>Save changes</button></div><div className="appearance-panel panel"><div className="panel-heading"><div><h3>Choose a vibe</h3><p>Start with a preset, then make it yours.</p></div></div><div className="theme-grid">{(Object.keys(themeData) as ThemeKey[]).map((key) => <button key={key} className={`theme-option ${theme === key ? "selected" : ""}`} onClick={() => setTheme(key)}><div className="theme-swatch" style={{ background: themeData[key].bg }}><div style={{ background: themeData[key].card, color: themeData[key].text }}><span style={{ background: themeData[key].accent }} /><span /><span /></div></div><strong>{themeData[key].name}</strong><small>{themeData[key].label}</small>{theme === key && <span className="theme-check"><Check size={12} /></span>}</button>)}</div><div className="appearance-fields"><label>Profile title <input defaultValue="Sarah Chen" /></label><label>Accent color <div className="color-input"><span style={{ background: selectedTheme.accent }} />{selectedTheme.accent}<ChevronDown size={14} /></div></label><label>Button style <select defaultValue="soft"><option value="soft">Soft & rounded</option><option value="sharp">Sharp & editorial</option></select></label></div></div></div>}
-          </section>
+        {tab === "Design" && <section className="design-tab"><div className="tab-toolbar"><div><h2>Design</h2><p>Customize your profile without touching code.</p></div><button className="solid-button" onClick={() => toast.success("Design saved")}>Save design</button></div><div className="design-grid"><div className="card design-card"><div className="card-head"><div><h3>Theme presets</h3><p>Choose a starting point.</p></div></div><div className="theme-options">{themes.map((theme) => <button key={theme.name} className={profile.theme.name === theme.name ? "theme-card active" : "theme-card"} onClick={() => update({ theme })}><span className="theme-preview" style={{ background: theme.bg }}><i style={{ background: theme.card }} /><i style={{ background: theme.accent }} /></span><b>{theme.name}</b><small>{profile.theme.name === theme.name ? "Selected" : "Use theme"}</small>{profile.theme.name === theme.name && <span className="theme-check"><Check size={12} /></span>}</button>)}</div><div className="field-grid"><label>Display name<input value={profile.name} onChange={(event) => update({ name: event.target.value })} /></label><label>Handle<input value={profile.handle} onChange={(event) => update({ handle: event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })} /></label><label className="wide">Bio<textarea value={profile.bio} onChange={(event) => update({ bio: event.target.value })} maxLength={140} /><small>{profile.bio.length}/140</small></label></div></div><div className="card mini-settings"><div className="card-head"><div><h3>Profile controls</h3><p>Make your public page more useful.</p></div></div>{[["Verified badge", "Show trust on your profile", "verified"], ["Email capture", "Collect audience emails", "emailCapture"], ["LinkNest branding", "Keep the free badge visible", "showBranding"]].map(([label, description, key]) => <div className="setting-row" key={key}><div><b>{label}</b><span>{description}</span></div><button className={`toggle ${profile[key as keyof Profile] ? "on" : ""}`} onClick={() => update({ [key]: !profile[key as keyof Profile] } as Partial<Profile>)}><i /></button></div>)}<div className="setting-divider" /><label className="stacked-label">Announcement bar<input value={profile.announcement} onChange={(event) => update({ announcement: event.target.value })} placeholder="Share a quick update" /></label><button className="upload-button" onClick={() => toast.info("Paste an image URL in the next upload flow")}><ImagePlus size={16} /> Add profile image</button></div></div></section>}
 
-          <aside className="preview-column"><div className="preview-header"><div><span>Live preview</span><small><span className="live-dot" /> Changes are instant</small></div><button className="preview-open" onClick={() => toast.info("Opening public profile preview") }><ExternalLink size={15} /> Open</button></div><div className="phone-frame"><div className="phone-top"><span className="phone-camera" /><span className="phone-time">9:41</span><span className="phone-status">● ●</span></div><div className="profile-preview" style={{ background: selectedTheme.bg, color: selectedTheme.text }}><button className="preview-more"><MoreHorizontal size={17} /></button><div className="preview-avatar">SC</div><h3>Sarah Chen <span className="verified">✓</span></h3><p className="preview-handle">@sarahchen</p>{isEditingBio ? <div className="bio-edit"><input value={bio} onChange={(e) => setBio(e.target.value)} autoFocus /><button onClick={() => setIsEditingBio(false)}><Check size={14} /></button></div> : <button className="preview-bio" onClick={() => setIsEditingBio(true)}>{bio} <Pencil size={12} /></button>}<div className="social-row"><Instagram size={16} /><Youtube size={16} /><Twitter size={16} /><Linkedin size={16} /></div><div className="preview-links">{visibleLinks.map((link) => { const Icon = iconMap[link.icon]; return <button className="preview-link" key={link.id} style={{ background: selectedTheme.card, color: selectedTheme.text }}><Icon size={16} /><span>{link.title}</span><MoreHorizontal size={15} /></button> })}</div><div className="preview-footer"><div className="mini-mark"><span /><span /></div> <span>linknest</span></div></div></div><div className="preview-footer-actions"><button className="profile-url" onClick={copyProfile}><Link2 size={14} /> linknest.bio/sarahchen <Copy size={14} /></button><button className={`live-toggle ${profileLive ? "on" : ""}`} onClick={() => { setProfileLive(!profileLive); toast.info(profileLive ? "Profile hidden from public" : "Profile is live again"); }}><span /> {profileLive ? "Live" : "Hidden"}</button></div></aside>
-        </div>
-      </main>
-    </div>
-  );
+        {tab === "Audience" && <section className="audience-tab"><div className="tab-toolbar"><div><h2>Audience</h2><p>Build an audience you can reach directly.</p></div><button className="solid-button" onClick={() => toast.success("Audience export prepared")}>Export CSV <Download size={15} /></button></div><div className="audience-hero"><div className="audience-icon"><Inbox size={22} /></div><div><h3>86 people joined your list</h3><p>Your email capture is active on the public page. Keep sharing to grow it.</p></div><button className="ghost-button" onClick={() => toast.info("Your signup form is live on the preview")}>View form <ExternalLink size={14} /></button></div><div className="audience-grid"><div className="card"><div className="card-head"><div><h3>Recent subscribers</h3><p>Collected with consent from your page</p></div><button className="text-button">View all</button></div>{["alex@example.com", "maria@studio.co", "hello@northstar.design", "jordan@maker.place"].map((email, index) => <div className="subscriber" key={email}><div className="subscriber-avatar">{email[0].toUpperCase()}</div><span>{email}</span><small>{index + 1}d ago</small></div>)}</div><div className="card feature-card"><Sparkles size={20} /><h3>Turn visitors into fans</h3><p>Add a newsletter promise, a free download, or a welcome sequence to give people a reason to stay connected.</p><button className="solid-button" onClick={() => setTab("Design")}>Improve signup <ArrowUp size={14} /></button></div></div></section>}
+
+        {tab === "Settings" && <section className="settings-tab"><div className="tab-toolbar"><div><h2>Settings</h2><p>Manage your LinkNest workspace and profile data.</p></div></div><div className="settings-grid"><div className="card settings-card"><div className="card-head"><div><h3>Profile URL</h3><p>This is the address you share everywhere.</p></div><QrCode size={19} /></div><div className="url-box"><Link2 size={15} /><span>{window.location.origin}/p/{profile.handle}</span><button onClick={copyProfile}><Copy size={14} /></button></div><div className="settings-actions"><button onClick={() => navigate(`/p/${profile.handle}`)}><ExternalLink size={14} /> Open page</button><button onClick={() => toast.info("Custom domains are available on Pro")}>Connect domain</button></div></div><div className="card settings-card"><div className="card-head"><div><h3>Data portability</h3><p>Your content belongs to you.</p></div><FileText size={19} /></div><p className="settings-description">Download a backup of your links, design, and audience settings. Import support is ready for your next workspace.</p><div className="settings-actions"><button onClick={downloadProfile}><Download size={14} /> Download backup</button><button onClick={resetProfile}><Trash2 size={14} /> Reset demo data</button></div></div><div className="card feature-matrix"><div className="card-head"><div><h3>Feature controls</h3><p>Turn on the tools you need as you grow.</p></div><Rocket size={19} /></div>{featureGroups.map((group) => <div className="feature-group" key={group.title}><b>{group.title}</b>{group.items.map((item) => <label key={item}><span>{item}</span><button className={`toggle ${enabled[item] ? "on" : ""}`} onClick={() => setEnabled((current) => ({ ...current, [item]: !current[item] }))}><i /></button></label>)}</div>)}</div></div></section>}
+      </div>
+    </main>
+
+    <aside className="preview-dock"><div className="dock-head"><div><b>Live preview</b><span><i /> autosaved</span></div><button onClick={() => navigate(`/p/${profile.handle}`)}><ExternalLink size={14} /> Open</button></div><div className="preview-phone"><div className="phone-bar"><span>9:41</span><i /><span>● ●</span></div><div className="phone-content" style={{ background: profile.theme.bg, color: profile.theme.ink }}><div className="phone-avatar">{profile.name.slice(0, 2).toUpperCase()}</div><b className="phone-name">{profile.name} {profile.verified && <span>✓</span>}</b><small>@{profile.handle}</small><p>{profile.bio}</p><div className="phone-socials">{profile.socials.map((social) => <span key={social}>{social.slice(0, 1)}</span>)}</div>{profile.announcement && <div className="phone-announcement">{profile.announcement}</div>}<div className="phone-links">{visibleLinks.slice(0, 4).map((link) => <div key={link.id} style={{ background: profile.theme.card, borderRadius: profile.theme.radius }}><IconBox icon={link.icon} /><span>{link.title}</span><MoreHorizontal size={13} /></div>)}</div><small className="phone-brand">{profile.showBranding ? "linknest" : ""}</small></div></div><div className="dock-actions"><button onClick={copyProfile}><Copy size={14} /> {copied ? "Copied" : "Copy URL"}</button><button onClick={downloadProfile}><Download size={14} /> Backup</button></div></aside>
+
+    {editing && <div className="modal-backdrop" onClick={() => setEditing(null)}><div className="modal" onClick={(event) => event.stopPropagation()}><div className="modal-head"><div><b>{editing.title === "New link" ? "Add a link" : "Edit link"}</b><span>Changes save automatically.</span></div><button onClick={() => setEditing(null)}><X size={18} /></button></div><label>Title<input value={editing.title} onChange={(event) => { const value = event.target.value; setEditing({ ...editing, title: value }); updateLink(editing.id, { title: value }); }} /></label><label>URL<input value={editing.url} onChange={(event) => { const value = event.target.value; setEditing({ ...editing, url: value }); updateLink(editing.id, { url: value }); }} /></label><label>Description <span className="optional">optional</span><input value={editing.description} onChange={(event) => { const value = event.target.value; setEditing({ ...editing, description: value }); updateLink(editing.id, { description: value }); }} /></label><label>Link type<select value={editing.icon} onChange={(event) => { const value = event.target.value as IconName; setEditing({ ...editing, icon: value }); updateLink(editing.id, { icon: value }); }}>{iconOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><div className="modal-footer"><button className="danger-button" onClick={() => { removeLink(editing.id); setEditing(null); }}><Trash2 size={14} /> Delete</button><button className="solid-button" onClick={() => setEditing(null)}>Done <Check size={14} /></button></div></div></div>}
+  </div>;
 }
-
-export default Home;
