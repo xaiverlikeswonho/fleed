@@ -1,21 +1,10 @@
-# LinkNest TODO
 
-## Creator dashboard overview
-- [x] Provide a creator dashboard with a clear overview of profile performance and editing actions.
-- [x] Show visits, link clicks, click-through rate, top links, and a 7-day trend snapshot.
-
-## Live public profile preview
-- [x] Provide a live public profile preview with avatar, bio, social links, branded URL, and visible profile links.
-- [x] Keep preview state synchronized with local editor actions and appearance presets.
-
-## Link management
-- [x] Provide link rows with visibility toggles, drag/reorder affordances, edit affordances, and delete affordances.
-- [x] Allow adding a new link from the dashboard and reflect it in the preview.
-
-## Theme styling
-- [x] Provide selectable visual presets and controls for profile appearance.
-- [x] Keep theme selection visible in the Appearance workspace and reflected in the preview.
-
-## Shareable profile
-- [x] Provide branded LinkNest URL presentation plus copy/share actions.
-- [x] Provide responsive layout for desktop and mobile widths.
+## Personal identity and integrations pass
+- [x] Add pronouns, location, status, status message, badges, visitor count, and live local clock to public profiles.
+- [x] Add a manual now-playing card with play/pause state, artwork URL, song title, and artist.
+- [x] Add GitHub username connection with live public GitHub profile stats on public pages.
+- [x] Add Spotify URL and Last.fm username connection fields with honest connection-state messaging.
+- [x] Add Widgets workspace for identity, music, badges, clock, visitor counter, visualizer, weather, and guestbook controls.
+- [x] Add public provider cards for GitHub and Last.fm when configured.
+- [x] Keep share links portable so public profiles work across browsers without requiring the viewer to have the creator's local storage.
+- [ ] Add OAuth credentials and server-side provider proxies for live Spotify now-playing, Last.fm scrobbles, Discord presence, and Twitch status.
