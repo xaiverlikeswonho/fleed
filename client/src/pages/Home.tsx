@@ -49,7 +49,7 @@ type Tab = "Home" | "Links" | "Design" | "Widgets" | "Integrations" | "Audience"
 type IconName = "link" | "video" | "image" | "file" | "shop";
 type Theme = { name: string; bg: string; card: string; ink: string; accent: string; radius: number };
 type LinkItem = { id: string; title: string; url: string; description: string; icon: IconName; active: boolean; clicks: number; featured: boolean };
-type Profile = { name: string; handle: string; bio: string; avatar: string; pronouns: string; location: string; status: "Online" | "Busy" | "Offline"; statusMessage: string; verified: boolean; badges: string[]; theme: Theme; socials: string[]; announcement: string; emailCapture: boolean; showBranding: boolean; visitorCount: number; githubUsername: string; lastfmUsername: string; spotifyUrl: string; nowPlaying: { title: string; artist: string; cover: string; playing: boolean }; links: LinkItem[] };
+type Profile = { name: string; handle: string; bio: string; avatar: string; pronouns: string; location: string; status: "Online" | "Busy" | "Offline"; statusMessage: string; verified: boolean; badges: string[]; theme: Theme; socials: string[]; announcement: string; emailCapture: boolean; showBranding: boolean; visitorCount: number; githubUsername: string; lastfmUsername: string; spotifyUrl: string; nowPlaying: { title: string; artist: string; cover: string; sourceUrl: string; provider: string; playing: boolean }; links: LinkItem[] };
 
 const themes: Theme[] = [
   { name: "Canvas", bg: "#f3f1ea", card: "#ffffff", ink: "#171916", accent: "#c9f36c", radius: 14 },
@@ -59,7 +59,7 @@ const themes: Theme[] = [
 ];
 
 const defaultProfile: Profile = {
-  name: "Your Name", handle: "yourname", bio: "Make a home for everything you do.", avatar: "", pronouns: "they/them", location: "The internet", status: "Online", statusMessage: "building in public", verified: true, badges: ["CREATOR", "EARLY ADOPTER"], theme: themes[0], socials: ["Instagram", "YouTube", "X"], announcement: "New here? Start with your best link.", emailCapture: true, showBranding: true, visitorCount: 1284, githubUsername: "", lastfmUsername: "", spotifyUrl: "", nowPlaying: { title: "Heavenly", artist: "Cigarettes After Sex", cover: "", playing: true },
+  name: "Your Name", handle: "yourname", bio: "Make a home for everything you do.", avatar: "", pronouns: "they/them", location: "The internet", status: "Online", statusMessage: "building in public", verified: true, badges: ["CREATOR", "EARLY ADOPTER"], theme: themes[0], socials: ["Instagram", "YouTube", "X"], announcement: "New here? Start with your best link.", emailCapture: true, showBranding: true, visitorCount: 1284, githubUsername: "", lastfmUsername: "", spotifyUrl: "", nowPlaying: { title: "Heavenly", artist: "Cigarettes After Sex", cover: "", sourceUrl: "", provider: "manual", playing: true },
   links: [
     { id: "welcome", title: "My best work", url: "https://example.com", description: "A good place to start", icon: "link", active: true, clicks: 128, featured: true },
     { id: "newsletter", title: "Join my newsletter", url: "https://example.com/newsletter", description: "Notes, links, and behind the scenes", icon: "file", active: true, clicks: 84, featured: false },
@@ -101,9 +101,12 @@ function PublicProfile({ profile, onEdit }: { profile: Profile; onEdit: () => vo
   const visible = profile.links.filter((link) => link.active);
   const [clock, setClock] = useState(new Date());
   const [playing, setPlaying] = useState(profile.nowPlaying.playing);
+  const [remoteMusic, setRemoteMusic] = useState<{ title: string; artist: string; coverUrl: string; sourceUrl: string; provider: string; isPlaying: boolean } | null>(null);
   const [github, setGithub] = useState<{ followers: number; repos: number; avatar: string } | null>(null);
   useEffect(() => { const timer = window.setInterval(() => setClock(new Date()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { fetch(`/api/music/${profile.handle}`).then((response) => response.ok ? response.json() : null).then((data) => data?.music && setRemoteMusic(data.music)).catch(() => undefined); }, [profile.handle]);
   useEffect(() => { if (!profile.githubUsername) return; fetch(`https://api.github.com/users/${profile.githubUsername}`).then((response) => response.ok ? response.json() : null).then((data) => data && setGithub({ followers: data.followers, repos: data.public_repos, avatar: data.avatar_url })).catch(() => undefined); }, [profile.githubUsername]);
+  const nowPlaying = remoteMusic ? { ...profile.nowPlaying, title: remoteMusic.title, artist: remoteMusic.artist, cover: remoteMusic.coverUrl, sourceUrl: remoteMusic.sourceUrl, provider: remoteMusic.provider, playing: remoteMusic.isPlaying } : profile.nowPlaying;
   return <div className="public-page" style={{ background: profile.theme.bg, color: profile.theme.ink }}>
     <div className="public-card">
       <button className="public-menu"><MoreHorizontal size={18} /></button>
@@ -113,7 +116,7 @@ function PublicProfile({ profile, onEdit }: { profile: Profile; onEdit: () => vo
       <div className="profile-badges">{profile.badges.map((badge) => <span key={badge}>{badge}</span>)}</div>
       <div className="public-socials">{profile.socials.map((social) => <span key={social}>{social}</span>)}</div>
       {profile.announcement && <div className="announcement"><Zap size={14} /> {profile.announcement}</div>}
-      <div className="now-playing" style={{ background: profile.theme.card, borderRadius: profile.theme.radius }}><div className="album-art" style={{ backgroundImage: profile.nowPlaying.cover ? `url(${profile.nowPlaying.cover})` : undefined }}><Disc3 size={20} /></div><div><small>NOW PLAYING</small><strong>{profile.nowPlaying.title}</strong><span>{profile.nowPlaying.artist}</span></div><button onClick={() => setPlaying(!playing)}>{playing ? "Ⅱ" : "▶"}</button></div>
+      <div className="now-playing" style={{ background: profile.theme.card, borderRadius: profile.theme.radius }}><div className="album-art" style={{ backgroundImage: nowPlaying.cover ? `url(${nowPlaying.cover})` : undefined }}><Disc3 size={20} /></div><div><small>{nowPlaying.provider.toUpperCase()} · NOW PLAYING</small><strong>{nowPlaying.title}</strong><span>{nowPlaying.artist}</span></div><button onClick={() => setPlaying(!playing)}>{playing ? "Ⅱ" : "▶"}</button></div>
       {github && <a className="github-card" href={`https://github.com/${profile.githubUsername}`} target="_blank" rel="noreferrer" style={{ background: profile.theme.card, borderRadius: profile.theme.radius }}><Github size={18} /><div><strong>{profile.githubUsername}</strong><small>GitHub profile</small></div><span>{github.repos} repos · {github.followers} followers</span><ExternalLink size={14} /></a>}
       {profile.lastfmUsername && <div className="provider-card" style={{ background: profile.theme.card, borderRadius: profile.theme.radius }}><Radio size={17} /><div><small>LAST.FM</small><strong>Recently played for @{profile.lastfmUsername}</strong></div><ExternalLink size={14} /></div>}
       <div className="public-links">{visible.map((link) => <a className={`public-link ${link.featured ? "featured" : ""}`} key={link.id} href={link.url} target="_blank" rel="noreferrer" style={{ background: profile.theme.card, borderRadius: profile.theme.radius }}><IconBox icon={link.icon} /><span><strong>{link.title}</strong>{link.description && <small>{link.description}</small>}</span><ArrowDown size={15} className="external-arrow" /></a>)}</div>
@@ -138,6 +141,8 @@ export default function Home() {
   const [enabled, setEnabled] = useState<Record<string, boolean>>(() => Object.fromEntries(featureGroups.flatMap((group) => group.items.map((item) => [item, true]))));
 
   useEffect(() => { localStorage.setItem("linknest-profile", JSON.stringify(profile)); }, [profile]);
+  useEffect(() => { if (isPublic) return; fetch(`/api/music/${profile.handle}`).then((response) => response.ok ? response.json() : null).then((data) => { if (!data?.music) return; update({ nowPlaying: { ...profile.nowPlaying, title: data.music.title, artist: data.music.artist, cover: data.music.coverUrl || "", sourceUrl: data.music.sourceUrl || "", provider: data.music.provider || "manual", playing: Boolean(data.music.isPlaying) } }); }).catch(() => undefined); }, [profile.handle]);
+  useEffect(() => { if (isPublic) return; fetch(`/api/music/${profile.handle}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: profile.nowPlaying.provider, title: profile.nowPlaying.title, artist: profile.nowPlaying.artist, coverUrl: profile.nowPlaying.cover, sourceUrl: profile.nowPlaying.sourceUrl || profile.spotifyUrl, isPlaying: profile.nowPlaying.playing }) }).catch(() => undefined); }, [isPublic, profile.handle, profile.nowPlaying.title, profile.nowPlaying.artist, profile.nowPlaying.cover, profile.nowPlaying.sourceUrl, profile.nowPlaying.provider, profile.nowPlaying.playing, profile.spotifyUrl]);
   if (isPublic) return <PublicProfile profile={profile} onEdit={() => navigate("/")} />;
 
   const visibleLinks = profile.links.filter((link) => link.active);
