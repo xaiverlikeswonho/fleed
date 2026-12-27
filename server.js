@@ -10,10 +10,16 @@ import { Client } from "@xhayper/discord-rpc";
 const {
   DISCORD_CLIENT_ID,
   DISCORD_CLIENT_SECRET,
-  DISCORD_REDIRECT_URI = "http://localhost:3000/auth/callback",
+  DISCORD_REDIRECT_URI,
   SESSION_SECRET,
   PORT = 3000,
 } = process.env;
+
+const OAUTH_REDIRECT_URI =
+  DISCORD_REDIRECT_URI ||
+  (process.env.RENDER_EXTERNAL_URL
+    ? `${process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "")}/auth/callback`
+    : "http://localhost:3000/auth/callback");
 
 if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET || !SESSION_SECRET) {
   console.error(
@@ -50,7 +56,7 @@ app.get("/auth/login", (req, res) => {
   const url = new URL("https://discord.com/oauth2/authorize");
   url.search = new URLSearchParams({
     client_id: DISCORD_CLIENT_ID,
-    redirect_uri: DISCORD_REDIRECT_URI,
+    redirect_uri: OAUTH_REDIRECT_URI,
     response_type: "code",
     scope: "identify",
     state,
@@ -74,7 +80,7 @@ app.get("/auth/callback", async (req, res) => {
         client_secret: DISCORD_CLIENT_SECRET,
         grant_type: "authorization_code",
         code: String(code),
-        redirect_uri: DISCORD_REDIRECT_URI,
+        redirect_uri: OAUTH_REDIRECT_URI,
       }),
     });
     if (!tokenRes.ok) throw new Error(`Token exchange failed: ${tokenRes.status}`);
