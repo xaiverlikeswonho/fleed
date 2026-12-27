@@ -205,7 +205,9 @@ async function clearPresence() {
 
 async function init() {
   $("#loading").remove();
-  $("#loginLink").href = apiUrl("/auth/login");
+  const isCapacitorApp = Boolean(window.Capacitor) ||
+    (window.location.protocol === "https:" && window.location.hostname === "localhost" && API_BASE);
+  $("#loginLink").href = apiUrl(isCapacitorApp ? "/auth/login?client=app" : "/auth/login");
   $("#logoutLink").href = apiUrl("/auth/logout");
   const [config, me] = await Promise.all([api("/api/config"), api("/api/me")]);
   clientId = config.clientId;

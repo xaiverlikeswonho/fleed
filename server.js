@@ -71,6 +71,7 @@ app.use(express.static(path.join(here, "public")));
 app.get("/auth/login", (req, res) => {
   const state = crypto.randomBytes(16).toString("hex");
   req.session.oauthState = state;
+  req.session.oauthReturn = req.query.client === "app" ? "https://localhost/" : "/";
   const url = new URL("https://discord.com/oauth2/authorize");
   url.search = new URLSearchParams({
     client_id: DISCORD_CLIENT_ID,
@@ -88,6 +89,8 @@ app.get("/auth/callback", async (req, res) => {
     return res.status(400).send("Sign-in failed. Go back and try again.");
   }
   delete req.session.oauthState;
+  const oauthReturn = req.session.oauthReturn || "/";
+  delete req.session.oauthReturn;
 
   try {
     const tokenRes = await fetch("https://discord.com/api/oauth2/token", {
@@ -114,7 +117,7 @@ app.get("/auth/callback", async (req, res) => {
       id: user.id,
       username: user.global_name ?? user.username,
     };
-    res.redirect("/");
+    res.redirect(oauthReturn);
   } catch (err) {
     console.error(err);
     res.status(500).send("Could not sign in with Discord. Check the server log.");
