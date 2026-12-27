@@ -1,14 +1,20 @@
-# LinkNest — Creator Link Hub
+# Presence Desk
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+A small Express app for saving Discord Rich Presence presets and applying them through the local Discord desktop client.
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+## Setup
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+1. Create a Discord application in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. Copy `.env.example` to `.env`.
+3. Set `DISCORD_CLIENT_ID` to the application's **Application ID** and `DISCORD_CLIENT_SECRET` to its **Client Secret**.
+4. Add the configured `DISCORD_REDIRECT_URI` under **OAuth2 → Redirects** in the Discord application.
+5. Install and run:
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+```bash
+npm install
+npm start
+```
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+Open `http://localhost:3000` and sign in with Discord. The Discord desktop app must be running to apply Rich Presence.
+
+Never commit `.env`; it contains private credentials.
