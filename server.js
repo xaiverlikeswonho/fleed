@@ -32,6 +32,7 @@ if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET || !SESSION_SECRET) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DATA_FILE = path.join(here, "data", "presets.json");
 const mobileTickets = new Map();
+const oauthStates = new Map();
 
 const app = express();
 const appOrigins = new Set([
@@ -71,8 +72,10 @@ app.use(express.static(path.join(here, "public")));
 
 app.get("/auth/login", (req, res) => {
   const state = crypto.randomBytes(16).toString("hex");
-  req.session.oauthState = state;
-  req.session.oauthMode = req.query.client === "app" ? "app" : "web";
+  oauthStates.set(state, {
+    mode: req.query.client === "app" ? "app" : "web",
+    expires: Date.now() + 10 * 60 * 1000,
+  });
   const url = new URL("https://discord.com/oauth2/authorize");
   url.search = new URLSearchParams({
     client_id: DISCORD_CLIENT_ID,
@@ -86,12 +89,12 @@ app.get("/auth/login", (req, res) => {
 
 app.get("/auth/callback", async (req, res) => {
   const { code, state, error } = req.query;
-  if (error || !code || !state || state !== req.session.oauthState) {
+  const stateRecord = typeof state === "string" ? oauthStates.get(state) : null;
+  oauthStates.delete(state);
+  if (error || !code || !stateRecord || stateRecord.expires < Date.now()) {
     return res.status(400).send("Sign-in failed. Go back and try again.");
   }
-  delete req.session.oauthState;
-  const oauthMode = req.session.oauthMode || "web";
-  delete req.session.oauthMode;
+  const oauthMode = stateRecord.mode;
 
   try {
     const tokenRes = await fetch("https://discord.com/api/oauth2/token", {
