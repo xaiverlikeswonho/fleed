@@ -126,6 +126,29 @@ function setStatus(message, isError = false) {
   el.classList.toggle("error", isError);
 }
 
+async function startAppLogin(event) {
+  event.preventDefault();
+  const browser = window.Capacitor?.Plugins?.Browser;
+  if (!browser) {
+    window.location.href = apiUrl("/auth/login?client=app");
+    return;
+  }
+  await browser.open({ url: apiUrl("/auth/login?client=app") });
+}
+
+async function handleAppUrlOpen({ url }) {
+  if (!url?.startsWith("com.xaiverlikeswonho.fleed://auth/callback")) return;
+  const ticket = new URL(url).searchParams.get("ticket");
+  if (!ticket) return;
+  try {
+    await api("/api/mobile/exchange", { method: "POST", body: { ticket } });
+    await window.Capacitor?.Plugins?.Browser?.close();
+    window.location.reload();
+  } catch (err) {
+    setStatus(err.message, true);
+  }
+}
+
 /* ---------- Presets ---------- */
 
 function renderPresetList() {
@@ -207,7 +230,12 @@ async function init() {
   $("#loading").remove();
   const isCapacitorApp = Boolean(window.Capacitor) ||
     (window.location.protocol === "https:" && window.location.hostname === "localhost" && API_BASE);
-  $("#loginLink").href = apiUrl(isCapacitorApp ? "/auth/login?client=app" : "/auth/login");
+  const loginLink = $("#loginLink");
+  loginLink.href = apiUrl(isCapacitorApp ? "/auth/login?client=app" : "/auth/login");
+  if (isCapacitorApp) {
+    loginLink.addEventListener("click", startAppLogin);
+    await window.Capacitor?.Plugins?.App?.addListener("appUrlOpen", handleAppUrlOpen);
+  }
   $("#logoutLink").href = apiUrl("/auth/logout");
   const [config, me] = await Promise.all([api("/api/config"), api("/api/me")]);
   clientId = config.clientId;

@@ -31,6 +31,7 @@ if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET || !SESSION_SECRET) {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DATA_FILE = path.join(here, "data", "presets.json");
+const mobileTickets = new Map();
 
 const app = express();
 const appOrigins = new Set([
@@ -71,7 +72,7 @@ app.use(express.static(path.join(here, "public")));
 app.get("/auth/login", (req, res) => {
   const state = crypto.randomBytes(16).toString("hex");
   req.session.oauthState = state;
-  req.session.oauthReturn = req.query.client === "app" ? "https://localhost/" : "/";
+  req.session.oauthMode = req.query.client === "app" ? "app" : "web";
   const url = new URL("https://discord.com/oauth2/authorize");
   url.search = new URLSearchParams({
     client_id: DISCORD_CLIENT_ID,
@@ -89,8 +90,8 @@ app.get("/auth/callback", async (req, res) => {
     return res.status(400).send("Sign-in failed. Go back and try again.");
   }
   delete req.session.oauthState;
-  const oauthReturn = req.session.oauthReturn || "/";
-  delete req.session.oauthReturn;
+  const oauthMode = req.session.oauthMode || "web";
+  delete req.session.oauthMode;
 
   try {
     const tokenRes = await fetch("https://discord.com/api/oauth2/token", {
@@ -113,15 +114,32 @@ app.get("/auth/callback", async (req, res) => {
     if (!userRes.ok) throw new Error(`User lookup failed: ${userRes.status}`);
     const user = await userRes.json();
 
-    req.session.user = {
+    const sessionUser = {
       id: user.id,
       username: user.global_name ?? user.username,
     };
-    res.redirect(oauthReturn);
+    if (oauthMode === "app") {
+      const ticket = crypto.randomBytes(32).toString("hex");
+      mobileTickets.set(ticket, { user: sessionUser, expires: Date.now() + 2 * 60 * 1000 });
+      return res.redirect(`com.xaiverlikeswonho.fleed://auth/callback?ticket=${ticket}`);
+    }
+    req.session.user = sessionUser;
+    res.redirect("/");
   } catch (err) {
     console.error(err);
     res.status(500).send("Could not sign in with Discord. Check the server log.");
   }
+});
+
+app.post("/api/mobile/exchange", (req, res) => {
+  const ticket = typeof req.body?.ticket === "string" ? req.body.ticket : "";
+  const record = mobileTickets.get(ticket);
+  mobileTickets.delete(ticket);
+  if (!record || record.expires < Date.now()) {
+    return res.status(401).json({ error: "Mobile login expired. Please try again." });
+  }
+  req.session.user = record.user;
+  res.json({ ok: true });
 });
 
 app.get("/auth/logout", (req, res) => {
