@@ -110,6 +110,7 @@ function tickElapsed() {
 async function api(path, opts = {}) {
   const res = await fetch(apiUrl(path), {
     method: opts.method ?? "GET",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });

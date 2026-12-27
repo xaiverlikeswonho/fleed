@@ -33,6 +33,23 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const DATA_FILE = path.join(here, "data", "presets.json");
 
 const app = express();
+const appOrigins = new Set([
+  "capacitor://localhost",
+  "http://localhost",
+  "https://localhost",
+]);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && appOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+    res.setHeader("Vary", "Origin");
+  }
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
 app.use(express.json({ limit: "16kb" }));
 app.use(
   session({
@@ -41,7 +58,8 @@ app.use(
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      sameSite: "lax",
+      sameSite: "none",
+      secure: Boolean(process.env.RENDER_EXTERNAL_URL || process.env.NODE_ENV === "production"),
       maxAge: 7 * 24 * 60 * 60 * 1000,
     },
   })
