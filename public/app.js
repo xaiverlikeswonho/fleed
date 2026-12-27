@@ -1,6 +1,11 @@
 const $ = (sel) => document.querySelector(sel);
 const form = $("#form");
 const els = form.elements;
+const API_BASE = String(window.PRESENCE_API_URL || "").replace(/\/$/, "");
+
+function apiUrl(path) {
+  return `${API_BASE}${path}`;
+}
 
 const TEXT_FIELDS = [
   "name", "details", "state",
@@ -103,7 +108,7 @@ function tickElapsed() {
 /* ---------- Networking ---------- */
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: opts.method ?? "GET",
     headers: { "Content-Type": "application/json" },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -199,6 +204,8 @@ async function clearPresence() {
 
 async function init() {
   $("#loading").remove();
+  $("#loginLink").href = apiUrl("/auth/login");
+  $("#logoutLink").href = apiUrl("/auth/logout");
   const [config, me] = await Promise.all([api("/api/config"), api("/api/me")]);
   clientId = config.clientId;
 

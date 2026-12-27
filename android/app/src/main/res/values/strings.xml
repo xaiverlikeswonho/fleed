@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Presence Desk</string>
+    <string name="title_activity_main">Presence Desk</string>
+    <string name="package_name">com.xaiverlikeswonho.fleed</string>
+    <string name="custom_url_scheme">com.xaiverlikeswonho.fleed</string>
+</resources>
